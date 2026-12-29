@@ -1,0 +1,24 @@
+name: runner-probe
+
+on:
+  workflow_dispatch:
+    inputs:
+      label:
+        description: "Runner label to probe"
+        type: string
+        default: "macos-15"
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ${{ inputs.label }}
+    timeout-minutes: 20
+    steps:
+      - name: system info
+        run: |
+          sw_vers
+          uname -m
+          xcodebuild -version || true
+          ls -d /Applications/Xcode*.app 2>/dev/null || true
