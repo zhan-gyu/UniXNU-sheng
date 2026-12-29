@@ -33,6 +33,16 @@ EOF
 }
 
 DEVICE=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+
+# Fork-local adaptation for a tri-boot GPT: Android keeps the partition named
+# "userdata"; the macOS root image lives in the partition named "macos".
+# ShengUfs matches the GPT entry by this literal (RootLayout.h), so point it at
+# our partition in the CI workspace only.
+UFS_LAYOUT="$DEVICE/drivers/ShengUfs/RootLayout.h"
+if [ -f "$UFS_LAYOUT" ] && grep -q 'static const char wanted\[\] = "userdata";' "$UFS_LAYOUT"; then
+  sed -i 's/static const char wanted\[\] = "userdata";/static const char wanted[] = "macos";/' "$UFS_LAYOUT"
+  echo "package.sh: ShengUfs root partition -> macos"
+fi
 OS_RAW=""
 UNIXNU_ARG="${UNIXNU_ROOT:-}"
 PAGE_SIZE_RAW=""
