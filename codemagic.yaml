@@ -41,6 +41,7 @@ workflows:
           git -C uefi-sheng checkout f8cd5789f33614fabee0901fbb512b050efbaa58
 
           brew install dtc llvm lld cmake mtools ninja bison pkgconf rustup unifdef zstd openssl@3 glslang
+          RUSTUP_PREFIX=$(brew --prefix rustup)
           mkdir -p "$HOME/.local/bin"
           curl -fsSL -o /tmp/ipsw.tar.gz "https://github.com/blacktop/ipsw/releases/download/v3.1.764/ipsw_3.1.764_macOS_arm64.tar.gz"
           tar -xzf /tmp/ipsw.tar.gz -C "$HOME/.local/bin"
@@ -66,8 +67,21 @@ workflows:
             rustup toolchain install "$RUST_CHANNEL" --profile minimal --component rust-src
             rustup default "$RUST_CHANNEL"
           fi
+          # Codemagic images ship no preinstalled rustup-init, so ~/.cargo/bin has no
+          # cargo/rustc proxies. Create them from the installed toolchain.
+          mkdir -p "$HOME/.cargo/bin"
+          RUST_TC_DIR=$(ls -d "$HOME/.rustup/toolchains/"*-aarch64-apple-darwin 2>/dev/null | head -n 1 || true)
+          if [ -n "$RUST_TC_DIR" ]; then
+            for t in cargo rustc; do
+              [ -x "$RUST_TC_DIR/bin/$t" ] && ln -sf "$RUST_TC_DIR/bin/$t" "$HOME/.cargo/bin/$t"
+            done
+          fi
+          [ -x "$RUSTUP_PREFIX/bin/rustup" ] && ln -sf "$RUSTUP_PREFIX/bin/rustup" "$HOME/.cargo/bin/rustup"
+          ls -la "$HOME/.cargo/bin"
+          "$HOME/.cargo/bin/cargo" --version
+          "$HOME/.cargo/bin/rustc" --version
 
-          export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$BISON_PREFIX/bin:$WORK/uefi-toolchain:$PATH"
+          export PATH="$RUSTUP_PREFIX/bin:$HOME/.local/bin:$HOME/.cargo/bin:$BISON_PREFIX/bin:$WORK/uefi-toolchain:$PATH"
           echo "--- tool check ---"
           xcodebuild -version
           for t in clang xcodebuild make git ninja cmake dtc fdtget fdtput aea compression_tool mformat mcopy ipsw unifdef zstd; do
@@ -83,7 +97,7 @@ workflows:
           set -euo pipefail
           WORK=$(cd "$CM_BUILD_DIR/.." && pwd)
           BISON_PREFIX=$(brew --prefix bison)
-          export PATH="$WORK/uefi-toolchain:$HOME/.local/bin:$HOME/.cargo/bin:$BISON_PREFIX/bin:$PATH"
+          export PATH="$(brew --prefix rustup)/bin:$WORK/uefi-toolchain:$HOME/.local/bin:$HOME/.cargo/bin:$BISON_PREFIX/bin:$PATH"
           export CLANG_BIN="$WORK/uefi-toolchain/"
           export NATIVE_METAL_DIR="$WORK/NativeMetal"
           export UNIXNU_NATIVEMETAL_DIR="$WORK/NativeMetal"
